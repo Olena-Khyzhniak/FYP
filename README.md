@@ -1,70 +1,154 @@
-# AI-Driven Workload Analysis and Intelligent Resource Recommendation: An Explainable AI Architecture for Classical, IBM Z, and Quantum-Hybrid Computing
+# AI Q-Migrate
 
-**Student:** Olena Khyzhniak 
-**Supervisor:** John Rellis
-**Programme:** BSc (Honours) in Applied Computing (Cloud and Networks Stream)
-**Institution:** South East Technological University, Waterford, Ireland
+**AI-Driven Workload Analysis and Intelligent Resource Recommendation: an Explainable AI application for classical, IBM Z and hybrid quantum-classical computing**
 
----
-
-## Introduction
-
-This document presents the project proposal and initial research, submitted in partial fulfilment of the requirements for a Bachelor of Science (Honours) in Applied Computing (Cloud and Networks Stream) at South East Technological University.
-
-The aim of this project is to design and develop an intelligent architecture that runs multiple workloads on a Kubernetes cluster, collects real-time performance metrics using Prometheus and Grafana, and employs an Explainable AI component to analyse workload behaviour and recommend the most appropriate computing resources and platforms. Based on metrics such as CPU and memory utilisation, I/O activity, transaction throughput, and computational intensity, the AI component will identify potential bottlenecks and provide reasoned recommendations. These may include optimising existing classical infrastructure, considering IBM Z for transaction-intensive and I/O-heavy workloads, or exploring hybrid quantum-classical computing for suitable computationally complex problems. The system will also explain the reasoning behind each recommendation, helping users understand not only what resources may be required, but why a particular computing platform may be more suitable.
-
-Given that this area spans topics typically explored at postgraduate level, the project scope will be refined in close consultation with the supervising lecturer, John Rellis, to ensure it remains achievable within the constraints of a BSc (Honours) final year project.
-
-This document is a living record, intended to be updated and extended incrementally throughout the project lifecycle. All technical terms are defined in the Glossary section of the full project document.
+| | |
+|---|---|
+| **Student** | Olena Khyzhniak (20106012) |
+| **Supervisor** | John Rellis |
+| **Programme** | BSc (Honours) in Applied Computing (Cloud Computing Stream) |
+| **Institution** | South East Technological University (SETU), Waterford, Ireland |
+| **Status** | Implementation is in progress. |
 
 ---
 
-## Practical Implementation
+## What is AI Q-Migrate?
 
-### Target User
+Organisations often run workloads with very different resource demands on the same general-purpose infrastructure, without a systematic check of which computing platform suits each workload best. AI Q-Migrate is an application that will help to answer this question.
 
-A DevOps engineer or Cloud architect at a company that already runs Kubernetes workloads and wants to understand which of them are suitable for migration to IBM Z or hybrid quantum-classical infrastructure in the future.
+It runs workloads on a Kubernetes cluster, collects real-time metrics with Prometheus and Grafana, and sends those metrics to IBM Granite (through IBM watsonx.ai). Granite classifies each workload and recommends a platform:
 
-### How It Works in Practice
+- **Classical** computing,
+- **IBM Z** (transaction-intensive, I/O-heavy workloads),
+- **Hybrid quantum-classical** computing (computationally complex, quantum-amenable problems).
 
-- The company already has a Kubernetes cluster with running workloads
-- They install the framework inside their own infrastructure (`helm install q-migrate`)
-- The framework connects to their existing Prometheus instance (present in 90% of enterprise clusters)
-- It analyses their real workloads based on collected metrics
-- It produces a report: what is worth migrating, where, and why
+Every recommendation comes with a natural-language explanation of which metrics influenced it, so the user sees not only what is recommended but why.
 
-This is not a public website where a user enters a URL. It is a tool installed inside a company's own infrastructure, similar to how Grafana or Prometheus are deployed and used internally.
+The approach is **prompt based**. No model is trained: Granite receives a structured prompt containing runtime metrics, workload characteristics and classification criteria derived from the research in the project report.
 
-### Real-World Analogues
-
-- Turbonomic (IBM) analyses workloads and recommends where to run them (IBM, n.d.)
-- AWS Compute Optimizer recommends the right compute size for a given workload (Amazon Web Services, n.d.)
-- Google Active Assist provides optimisation recommendations for GCP resources (Google Cloud, n.d.)
-
-AI Q-Migrate Z follows the same pattern but adds a quantum dimension: it identifies which workloads are candidates for quantum or hybrid quantum-classical execution.
-
-### Practical Value
-
-- **Now (2026):** helps companies identify which workloads are worth exploring for quantum computing, saving time on manual analysis and consultancy
-- **Future (2030+):** when fault-tolerant quantum hardware matures, companies will already know what to migrate first
-
-### Project Scope
-
-The project will cover the following areas:
-
-- Deploy and run three representative workloads on a MicroK8s Kubernetes cluster, with real-time performance monitoring using Prometheus and Grafana.
-- Integrate an LLM (IBM Granite via watsonx.ai) to analyse collected metrics and workload behaviour independently for each workload.
-- Evaluate workload characteristics, including CPU and memory utilisation, I/O activity, transaction throughput, and computational intensity, to identify resource requirements and potential performance bottlenecks.
-- Generate AI-driven recommendations on the most suitable computing environment for each workload, considering classical infrastructure, IBM Z, and hybrid quantum-classical computing where appropriate.
-- Provide explainable recommendations, describing the metrics and workload characteristics behind each decision rather than simply assigning a workload to a computing platform.
-- Present monitoring data, AI-generated analysis, and resource recommendations through a Grafana dashboard or a lightweight web interface accessible at olenaonline.eu/q-migrate.
+**Target users:** DevOps engineers, cloud architects and infrastructure specialists who manage Kubernetes-based workloads.
 
 ---
 
-## References
+## Research question
 
-17. IBM (n.d.) *IBM Turbonomic: Application resource management*. Available at: https://www.ibm.com/products/turbonomic (Accessed: 13 November 2026).
+> Can IBM Granite, accessed through watsonx.ai, accurately classify Kubernetes workloads using real-time Prometheus metrics and generate consistent, explainable platform recommendations across classical, IBM Z, and hybrid quantum-classical environments?
 
-18. Amazon Web Services (n.d.) *AWS Compute Optimizer*. Available at: https://aws.amazon.com/compute-optimizer/ (Accessed: 13 November 2026).
+**Hypothesis:** an LLM given structured, standardised workload metrics can identify workload characteristics and produce platform recommendations that are consistent with established workload classification criteria.
 
-19. Google Cloud (n.d.) *Active Assist: Intelligent recommendations for Google Cloud*. Available at: https://cloud.google.com/solutions/active-assist (Accessed: 13 November 2026).
+---
+
+## Architecture
+
+AI Q-Migrate is organised in three layers, so that each can be changed independently:
+
+1. **Monitoring layer:** Prometheus and Grafana.
+2. **Analysis layer:** the Q-Migrate analysis service, which reads the metrics, builds the prompt and calls IBM Granite through watsonx.ai.
+3. **Presentation layer:** a React web interface where the user selects a workload and views the classification, the recommendation and the explanation.
+
+The cluster is a two-node MicroK8s cluster on AWS (two Amazon EC2 t3.large instances, 2 vCPU and 8 GiB of memory each).
+
+| Node | Runs |
+|---|---|
+| Master node (`cicd-master`) | Kubernetes control plane, Prometheus and Grafana, the Q-Migrate analysis service, the Q-Migrate web interface |
+| Worker node (`cicd-worker`) | The three workloads, each as a separate Deployment |
+
+Only the user, Route 53 and IBM watsonx.ai are outside the cluster. Monitoring runs on the master node so that it does not compete with the workloads being measured.
+
+### Workloads
+
+| Workload | Type | Expected classification |
+|---|---|---|
+| React web application | Stateless, request-response | Classical |
+| PostgreSQL with pgbench | Transaction-intensive, I/O-heavy | IBM Z class |
+| Quantum Route (QAOA on the Qiskit Aer simulator) | Hybrid quantum-classical | Hybrid quantum-classical |
+
+Direct IBM Z hardware and a real QPU are not available for this project. PostgreSQL stands for the IBM Z workload class, and Quantum Route runs on a classical simulator, so it represents the hybrid class rather than genuine quantum execution. Quantum Route is based on the open-source project by Tamizharasan (2026).
+
+---
+
+## Methodology
+
+The project follows a constructive, experimental and quantitative approach. For each workload:
+
+1. Deploy the workload and record the initial resource consumption.
+2. Run it under a defined load profile and collect metrics from Prometheus.
+3. Send the metrics and workload characteristics to Granite.
+4. Record the recommended platform and the explanation.
+5. Repeat each run three times and compare the results.
+
+Three experiments are planned: a baseline run, a variable-load run, and an AI classification run.
+
+**Evaluation criteria:** classification accuracy, consistency, explainability, relevance, and response time.
+
+**Main risks:** cluster capacity, the CPU-heavy Qiskit simulation, the consistency of LLM output, and generalisation beyond the tested workloads. The results are framed as a proof of concept, not as a universal benchmark.
+
+---
+
+## Technologies
+
+| Area | Technology |
+|---|---|
+| Orchestration | MicroK8s (two nodes) |
+| Cloud | AWS EC2, Amazon ECR, Route 53, Elastic Load Balancing |
+| Packaging | Docker, Helm |
+| Monitoring | Prometheus, Grafana (kube-prometheus-stack) |
+| Service mesh | Istio (minimal profile, mutual TLS in the `demo-app` namespace) |
+| CI/CD | GitHub, GitHub Actions |
+| AI | IBM watsonx.ai, IBM Granite |
+| Quantum | Qiskit, Aer simulator, QAOA (Quantum Route) |
+| Workloads | React (served by Nginx), PostgreSQL, pgbench |
+
+PostgreSQL will be deployed with a Helm chart based on the official PostgreSQL image, because Bitnami now publishes its versioned images only in an archive repository that is no longer maintained.
+
+---
+
+
+### Foundation already in place (term project)
+
+The cloud foundation was built in the term project https://github.com/Olena-Khyzhniak/CI-CD and will be reused and extended:
+
+- a two-node MicroK8s cluster on AWS EC2 (`cicd-master` and `cicd-worker`);
+- a React application served by Nginx, available at https://olenaonline.eu through Route 53 and a load balancer;
+- a CI/CD pipeline with GitHub Actions: a pushed tag starting with `v` builds the Docker image, pushes it to Amazon ECR and deploys it to the cluster with a rolling update;
+- a Horizontal Pod Autoscaler (2 to 6 replicas), a ConfigMap and a Secret;
+- Istio with mutual TLS between pods in the `demo-app` namespace;
+- kube-prometheus-stack, with Grafana at https://grafana.olenaonline.eu.
+
+Prometheus and Grafana are installed. Configuring them for the new workloads is planned.
+
+---
+
+## Repository layout
+
+| Path | Content |
+|---|---|
+| `app/`, `Dockerfile` | The React application and its container image |
+| `k8s/` | Kubernetes manifests |
+| `monitoring/` | Prometheus and Grafana configuration (Helm values) |
+| `scripts/` | Cluster and node setup scripts |
+| `.github/workflows/ci-cd.yaml` | CI/CD pipeline (runs on tags that start with `v`) |
+| `docs/CI-CD-README.md` | README of the original CI-CD repository, kept for reference |
+
+The history of the original CI-CD repository has been merged into this repository.
+
+---
+
+## Development approach
+
+- **Agile:** an adapted Scrum approach for a solo project, with the supervisor in a hybrid Scrum Master and Product Owner role. Work is tracked on a Kanban-style [GitHub Projects board](https://github.com/users/Olena-Khyzhniak/projects/2/views/2).
+- **Issues as documentation:** research findings, design decisions and infrastructure diagnoses are recorded in GitHub Issues. For example, issues #19 and #21 document how cross-node pod networking on AWS was diagnosed and fixed.
+- **Infrastructure as Code:** deployment configuration is stored in this repository, so that the environment can be rebuilt consistently.
+- **Human in the loop:** AI-generated suggestions are treated as starting points and are tested against the real system before they are accepted.
+
+---
+
+## Acknowledgement of AI use
+
+Generative AI tools, including IBM Bob and OpenAI ChatGPT, were used to support research, drafting and refinement of content, in accordance with SETU's Academic Integrity Policy. All final decisions, analysis and conclusions are the author's own.
+
+---
+
+## Documentation
+
+The full project report (Semester 1) contains the literature overview, the scope decisions, the classification metrics, the methodology, the risk analysis and the references. All technical terms are defined in the report.
