@@ -90,10 +90,11 @@ Three experiments are planned: a baseline run, a variable-load run, and an AI cl
 | Area | Technology |
 |---|---|
 | Orchestration | MicroK8s (two nodes) |
-| Cloud | AWS EC2, Amazon ECR, Route 53, Elastic Load Balancing |
+| Cloud | AWS EC2, Amazon ECR, Route 53 |
+| Ingress and TLS | ingress-nginx, cert-manager |
 | Packaging | Docker, Helm |
 | Monitoring | Prometheus, Grafana (kube-prometheus-stack) |
-| Service mesh | Istio (minimal profile, mutual TLS in the `demo-app` namespace) |
+| Service mesh | Istio (minimal profile, sidecar injection in the `demo-app` namespace) |
 | CI/CD | GitHub, GitHub Actions |
 | AI | IBM watsonx.ai, IBM Granite |
 | Quantum | Qiskit, Aer simulator, QAOA (Quantum Route) |
@@ -109,10 +110,10 @@ PostgreSQL will be deployed with a Helm chart based on the official PostgreSQL i
 The cloud foundation was built in the term project https://github.com/Olena-Khyzhniak/CI-CD and will be reused and extended:
 
 - a two-node MicroK8s cluster on AWS EC2 (`cicd-master` and `cicd-worker`);
-- a React application served by Nginx, available at https://olenaonline.eu through Route 53 and a load balancer;
+- a React application served by Nginx, available at https://olenaonline.eu through Route 53 and an NGINX ingress controller, with HTTPS certificates managed by cert-manager;
 - a CI/CD pipeline with GitHub Actions: a pushed tag starting with `v` builds the Docker image, pushes it to Amazon ECR and deploys it to the cluster with a rolling update;
 - a Horizontal Pod Autoscaler (2 to 6 replicas), a ConfigMap and a Secret;
-- Istio with mutual TLS between pods in the `demo-app` namespace;
+- Istio (minimal profile) with sidecar injection in the `demo-app` namespace; strict mutual TLS is not enforced yet and is a planned hardening step;
 - kube-prometheus-stack, with Grafana at https://grafana.olenaonline.eu.
 
 Prometheus and Grafana are installed. Configuring them for the new workloads is planned.
